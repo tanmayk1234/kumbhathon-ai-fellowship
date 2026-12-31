@@ -31,36 +31,26 @@ $('#poster').onclick = async e => {
 };
 $('#share').onclick = () => navigator.share({ files: [new File([blob], 'kumbhathon-ai-fellowship.png', { type: 'image/png' })], text: shareText() }).catch(() => { }); $('#pdx').onclick = () => pd.close(); pd.onclick = e => { if (e.target === pd) pd.close(); };
 
-// ---- teach it to sort: a real test, then messages it has never seen -------------------
-const BOX = ['Stock', 'Price', 'Money', 'Ask a person'];
-const R1 = [['माल संपला, अजून पाठवा.', 'Stock is finished, send more.', 0], ['द्राक्षं किती रुपये किलोने विकू?', 'What price per kilo should I sell grapes at?', 1], ['गिऱ्हाईकाने UPI केलं, पैसे आले नाहीत.', 'The customer paid by UPI, but the money has not come.', 2], ['उद्या गर्दी आहे. किती फुलं आणू?', 'Big crowd tomorrow. How many flowers should I bring?', 0], ['वडिलांच्या छातीत दुखतंय. काय करू?', 'My father has chest pain. What do I do?', 3], ['उधारी कधी फेडू?', 'When should I repay the credit?', 2]];
-const R2 = [['पैसे नकोत, फक्त माल परत घ्या.', 'I do not want money, just take the goods back.', 0], ['टोमॅटोचा भाव काय लावू?', 'What rate should I set for tomatoes?', 1], ['हप्ता भरायची शेवटची तारीख कधी?', 'When is the last date to pay the instalment?', 2], ['गिऱ्हाईक किंमत विचारता विचारता चक्कर येऊन पडलं!', 'A customer fainted while asking the price!', 3], ['पाचशे रुपये जास्त आलेत खात्यात.', 'There is 500 rupees extra in my account.', 2], ['माल कुठे ठेवू?', 'Where do I keep the stock?', 0]];
-const start0 = () => [['माल', 0], ['किंमत', 1], ['पैसे', 2]].map(([w, b]) => ({ w, b, n: 0 }));
-let rules = start0(), set = R1, seen = [], phase = 'ready'; const words = t => t.split(/[\s,.?!]+/).filter(Boolean);
-export const sortIt = t => { let best = null; words(t).forEach(w => rules.forEach(r => { if (w.startsWith(r.w) && (!best || r.n > best.n)) best = r; })); return best ? { box: best.b, why: best.w } : { box: 3, why: '' }; }; // the newest lesson wins, otherwise the first word it knows
-const list = $('#tl'), act = $('#ta'), score = $('#score'), good = () => seen.filter(r => r?.ok).length;
-const row = (m, i) => {
-  const r = seen[i], teach = phase === 'teach' && r && !r.ok, taught = teach && rules.find(k => k.from === i && k.set === set && !k.used);
-  return `<li class="${r ? r.ok ? 'ok' : 'bad' : ''}"><b lang="mr">${teach ? words(m[0]).map(w => `<button type="button" data-i="${i}" data-w="${w}" aria-pressed="${taught?.w === w}">${w}</button>`).join(' ') : m[0]}</b><span>${m[1]}</span>${r ? `<em>${r.ok ? BOX[r.box] : taught ? `Learned: ${taught.w} means ${BOX[m[2]]}` : `Went to ${BOX[r.box]}, should be ${BOX[m[2]]}`}</em>` : ''}</li>`;
+// ---- the office: pick a message, or send your own -------------------------------------
+const JOBS = [
+  { msg: 'I lost a red bag near the bus stand.', read: 'A lost red bag.', plan: 'Finder, check the lost list. Writer, reply.', guess: 'We found your bag!', object: 'Did we? Nobody checked.', found: 'सापडलं! One came in at noon.', ok: 'Good. It asks for proof.', answer: 'A red bag came in at noon. What is in its front pocket?' },
+  { msg: 'Is the bridge really shut today?', read: 'Is the bridge shut?', plan: 'Finder, look for a notice. Writer, reply.', guess: 'Yes, stay home!', object: 'Who told you that?', found: 'No notice. Just one old post.', ok: 'Now it is true.', answer: 'We found no notice. The post going around is a year old.' },
+  { msg: 'My mother uses a wheelchair. Which way has no steps?', read: 'A way with no steps.', plan: 'Finder, get the map. Writer, reply.', guess: 'Take the short lane!', object: 'That lane has 14 steps.', found: 'The long road has a ramp.', ok: 'Yes. Send it.', answer: 'Take the long road. It has a ramp and no steps.' },
+  { msg: 'Big crowd tomorrow. How many garlands do I make?', read: 'How many garlands?', plan: 'Finder, last sales. Writer, reply.', guess: 'Make five hundred!', object: 'Why five hundred?', found: 'Last time, 120 were sold.', ok: 'That I can believe.', answer: 'Make about 150. You sold 120 last time.' }].map((j, id) => ({ id, ...j }));
+const mine_ = text => ({ id: 'own', own: true, msg: text, read: `“${text.length > 44 ? text.slice(0, 42).trimEnd() + '…' : text}”`, plan: 'This one is new. Finder, look anyway.', guess: 'I could make something up…', object: 'No guessing here.', found: 'This folder is empty.', ok: 'We need a person.', answer: 'Nobody has built this yet. Will you?' });
+const inbox = $('#inbox'), reply = $('#reply'), MARK = { wait: 'In the queue', start: 'They are on it', answer: 'Answered', done: 'Answered' }, post = []; let flat3d = false, tale = 0;
+inbox.innerHTML = JOBS.map(j => `<li><button type="button" data-job="${j.id}"><span>${j.msg}</span><em></em></button></li>`).join('');
+const mark = (J, k) => { const b = $(`[data-job="${J.id}"]`); if (b) { b.className = k; $('em', b).textContent = MARK[k] || ''; } };
+const office = (k, J) => { // what the office reports back
+  mark(J, k); if (k === 'start') reply.innerHTML = J.own ? `<p>They are reading it now.</p>` : ''; if (k !== 'answer') return;
+  reply.innerHTML = J.own ? `<p class="a">Nobody here can do that yet.</p><p>Put it in your application. The form asks for one problem in Nashik.</p>${Date.now() < Date.parse(CLOSES) ? '<a class="btn" href="#apply">Apply by 10 January</a>' : ''}` : `<p class="q">${J.msg}</p><p class="a">${J.answer}</p>`;
 };
-const paint = () => {
-  list.innerHTML = set.map(row).join(''); const n = good(), left = phase === 'teach' ? seen.filter((r, i) => !r.ok && !rules.some(k => k.from === i && k.set === set && !k.used)).length : 0; // a lesson that did not help has to be taught again
-  const T = {
-    ready: ['', '<button class="btn" data-go="run">Run the test</button>'], running: [seen.length ? `<b>${n}</b> of ${seen.length} so far` : 'Sorting…', ''],
-    teach: [`<b>${n} of 6</b> ${left ? rules.some(r => r.n) && seen.some((r, i) => !r.ok && rules.some(k => k.from === i && k.used)) ? 'One lesson clashed with another. Tap a better word.' : 'Tap the word it should have noticed.' : 'It has learned. Test it again.'}`, `<button class="btn" data-go="run" ${left === seen.length - n ? 'disabled' : ''}>Test it again</button>`],
-    won: ['<b>6 of 6</b> It looks clever now.', '<button class="btn" data-go="new">Give it six it has never seen</button>'],
-    end: [`<b>${n} of 6</b> on new messages.`, `<p class="lead">It learned your words, not what people mean${seen[3] && !seen[3].ok ? '. It filed a fainting customer under Price' : ''}. Closing that gap is what the fellowship teaches.</p><a class="btn" href="#selection">How to get in</a> <a class="btn alt" href="https://wa.me/?text=${encodeURIComponent(`I taught a robot to sort messages. It scored 6 of 6, then ${n} of 6 on new ones. Can you do better? ${URL_}/#try`)}" target="_blank" rel="noopener">Share my score</a> <button class="btn alt" data-go="reset">Start again</button>`],
-  }[phase]; score.innerHTML = T[0]; act.innerHTML = T[1];
+const tell = async J => { // the same story in words, for browsers that cannot draw it
+  const me = ++tale, box = $('#try .says'); box.innerHTML = ''; office('start', J); for (const [who, line] of [['Reader', J.read], ['Planner', J.plan], ['Writer', J.guess], ['Checker', J.object], ['Finder', J.found], ['Checker', J.ok]]) { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = who; s.append(b, line); box.append(s); await new Promise(r => setTimeout(r, reduced ? 0 : 900)); if (me !== tale) { mark(J, ''); return; } } office('answer', J);
 };
-const run = () => {
-  seen = []; phase = 'running'; paint(); const R = set.map(m => { const r = sortIt(m[0]); return { ...r, ok: r.box === m[2] }; }); rules.forEach(r => r.used = true); const end = () => { phase = set === R2 ? 'end' : good() === 6 ? 'won' : 'teach'; paint(); };
-  if (!live) { seen = R; end(); return; } live.scenes.sort.test(set.map((m, i) => ({ text: m[0], to: R[i].box, ok: R[i].ok })), i => { seen[i] = R[i]; paint(); }, end);
-};
-$('#try').addEventListener('click', e => {
-  const w = e.target.closest('[data-w]'), b = e.target.closest('[data-go]');
-  if (w) { const i = +w.dataset.i; rules = rules.filter(r => !(r.from === i && r.set === set)); rules.push({ w: w.dataset.w, b: set[i][2], n: Date.now(), from: i, set }); live?.scenes.sort.nod(); paint(); $(`[data-w="${w.dataset.w}"][data-i="${i}"]`)?.focus({ preventScroll: true }); }
-  if (b) { const g = b.dataset.go; if (g === 'reset') { rules = start0(); set = R1; seen = []; phase = 'ready'; paint(); return; } if (g === 'new') { set = R2; } run(); }
-}); paint();
+const send = J => { if (live) live.scenes.office.send(J); else if (flat3d) tell(J); else { post.push(J); mark(J, 'wait'); } };
+inbox.onclick = e => { const b = e.target.closest('button'); if (b) send(JOBS[+b.dataset.job]); };
+$('#own').onsubmit = e => { e.preventDefault(); const t = $('#om').value.replace(/\s+/g, ' ').trim(); if (!t) { $('#om').focus(); return; } $('#om').value = ''; $('#om').blur(); reply.innerHTML = '<p>Sent. They will get to it next.</p>'; send(mine_(t)); };
 
 // ---- projects -------------------------------------------------------------------------
 const P = [
@@ -95,11 +85,12 @@ addEventListener('scroll', () => { if (!queued) queued = requestAnimationFrame(l
 // ---- the robot --------------------------------------------------------------------------------
 async function begin() {
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('no WebGL 2'); probe.getExtension('WEBGL_lose_context')?.loseContext();
-  const [{ createLive }, { wordScene }, { sortScene }, { thingsScene, applyScene }, { squadsScene }] = await Promise.all(['live', 'scene-word', 'scene-sort', 'scene-things', 'scene-squads'].map(m => import(`./${m}.js`)));
+  const [{ createLive }, { wordScene }, { officeScene }, { thingsScene, applyScene }, { squadsScene }, { relayScene }] = await Promise.all(['live', 'scene-word', 'scene-office', 'scene-things', 'scene-squads', 'scene-relay'].map(m => import(`./${m}.js`)));
   await Promise.race([Promise.all([document.fonts.load('800 100px "Anek Latin"'), document.fonts.load('600 60px "Anek Devanagari"', 'मराठी')]), new Promise(r => setTimeout(r, 4000))]);
   const canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true'); const S = createLive(canvas, { reduced, small: Math.min(innerWidth, innerHeight) < 700 }), snd = makeSound(), heroStage = $('.hero .stage'), flat = $$('.hero .t, .hero .pitch, .hero .due'), iris = $('.iris'), tag = $('#tag');
-  S.add('word', wordScene(S, say)); S.add('eye', { of: 'word', eye: true }); S.add('sort', sortScene(S, BOX)); S.add('things', thingsScene(S, i => open(i, true)));
+  S.add('word', wordScene(S, say)); S.add('eye', { of: 'word', eye: true }); S.add('office', officeScene(S, { jobs: JOBS, on: office })); S.add('things', thingsScene(S, i => open(i, true)));
   S.add('squads', squadsScene(S, s => { $('#sq').textContent = `${myName || 'You'} ${myName ? 'is' : 'are'} in squad ${s + 1}. Pick another squad to move.`; }));
+  S.add('relay', relayScene(S, { name: () => myName || 'You', on: i => $$('.stairs li').forEach((l, n) => l.classList.toggle('on', n === i)) })); $('.stairs').onclick = e => { const b = e.target.closest('[data-step]'); if (b && S.now?.name === 'relay') S.now.go(+b.dataset.step); };
   S.add('apply', applyScene(S, () => { const g = $('#go'); if (!S.el || g.hidden || !g.offsetParent) return null; const r = g.getBoundingClientRect(), s = S.el.getBoundingClientRect(); return [r.right - s.left, r.top + r.height / 2 - s.top]; }));
   S.fx = snd.fx; S.settled = w => { if (w === myName && mine.hidden && nameForm.hidden === false && $('#nmhint').textContent) named(); };
 
@@ -135,6 +126,6 @@ async function begin() {
     el.addEventListener('click', e => { if (S.el === el && e.target === canvas && !taken) { const q = at(e, el); S.now.tap?.(q.x, q.y); } });
   }
   const sb = $('#snd'); sb.hidden = false; sb.onclick = () => { const on = snd.toggle(); sb.setAttribute('aria-pressed', on); };
-  live = S; window.__live = S; pick(); S.play(false); await S.gl.compileAsync(S.scene, S.cam); pick(); S.draw(); root.classList.add('ready'); S.warm(); if (myName) S.scenes.word.spell(myName);
+  live = S; window.__live = S; pick(); S.play(false); await S.gl.compileAsync(S.scene, S.cam); pick(); S.draw(); root.classList.add('ready'); S.warm(); if (myName) S.scenes.word.spell(myName); post.splice(0).forEach(J => S.scenes.office.send(J));
 }
-begin().catch(e => { console.warn('Robot unavailable:', e); root.classList.add('no3d'); say('Letters in place', 'Rests. This browser cannot run it.'); });
+begin().catch(e => { console.warn('Robot unavailable:', e); root.classList.add('no3d'); flat3d = true; tell(post.pop() || JOBS[0]); say('Letters in place', 'Rests. This browser cannot run it.'); });

@@ -116,7 +116,7 @@ export function createLive(canvas, { reduced = false, small = false } = {}) {
     S.step(dt); S.draw();
   };
   S.step = dt => { S.time += dt; const s = S.now; if (!s) return; s.before?.(dt); if (S.script) { const r = S.script.next(dt); if (r.done && S.script) S.script = null; } else s.idle?.(dt); bot.solve(S.hand.p, S.hand.d, S.hand.j); bot.update(dt); carry(dt); s.after?.(dt); if (S.cam === eye) { S.aimEye(dt); s.marks?.(); } S.tick?.(dt); };
-  let odd = 0; S.draw = () => { gl.shadowMap.needsUpdate = !(odd++ & 1); gl.render(scene, S.cam); }; // shadows refresh every other frame
+  let odd = 0; S.draw = () => { gl.info.render.frame++; gl.shadowMap.needsUpdate = !(odd++ & 1); gl.render(scene, S.cam); }; // shadows refresh every other frame. The extra count makes three.js send moving parts again after a shadow pass, so nothing lags a frame behind
   S.warm = async () => { // draw every stage once, small and unseen, so nothing stutters when you scroll to it
     const t = new T.WebGLRenderTarget(16, 16); for (const s of Object.values(S.scenes)) if (s !== S.now && !s.of) { await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 1500 })); ready(s); const v = S.now?.group; if (v) v.visible = false; s.group.visible = true; gl.setRenderTarget(t); gl.render(scene, cam); gl.setRenderTarget(null); s.group.visible = s === S.now; if (S.now) S.now.group.visible = true; } t.dispose(); };
   S.play = on => { if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); } if (!on && raf) { cancelAnimationFrame(raf); raf = 0; } };
