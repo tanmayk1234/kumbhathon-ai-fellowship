@@ -1,6 +1,6 @@
 // Marigold stage: a message arrives on a card, the arm reads it and files it in one of four boxes.
 import { T, V, DOWN, clamp, ease } from './live.js';
-import { Kit, box, plate, canvasTexture } from './robot.js';
+import { Kit, box, plate, plain, canvasTexture } from './robot.js';
 
 const X = [-2.22, -.74, .74, 2.22], CW = 1.24, CH = .8, BIG = 1.42, FWD = V(0, 0, 1), INX = -1.3, INZ = 1.15;
 const round = (w, h, r) => { const s = new T.Shape(); s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return s; };
@@ -8,17 +8,16 @@ const FONT = '"Anek Latin","Anek Devanagari",sans-serif';
 export function wrap(g, text, width) { const out = []; let line = ''; for (const w of text.split(/\s+/)) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > width && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
 
 export function sortScene(S, names) {
-  const { bot, hand } = S, filed = [[], [], [], []], queue = []; let g, busy = null, scan, cardGeo, backMat, watchCard = null;
-  const makeCard = text => {
-    const map = canvasTexture(768, 474, (c, w, h) => {
+  const { bot, hand } = S, filed = [[], [], [], []], queue = []; let g, busy = null, scan, cardGeo, blank = null, watchCard = null;
+  const makeCard = text => { // one mesh per card, the message is printed on it; empty cards share a texture
+    const mat = (!text && blank) || new T.MeshStandardMaterial({ roughness: .7, map: canvasTexture(768, 496, (c, w, h) => {
       c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
       if (text) { let size = 122, lines; do { size -= 6; c.font = `600 ${size}px ${FONT}`; lines = wrap(c, text, w - 92); } while (size > 34 && (lines.length * size * 1.22 > h - 76 || lines.some(l => c.measureText(l).width > w - 80))); c.fillStyle = '#000'; c.textBaseline = 'middle'; const lh = size * 1.22; lines.forEach((l, i) => c.fillText(l, 46, h / 2 + (i - (lines.length - 1) / 2) * lh)); }
       else { c.fillStyle = '#cfcfcb'; for (let i = 0; i < 3; i++) c.fillRect(48, 70 + i * 74, [560, 610, 330][i], 26); }
-    });
-    const m = new T.Group(), body = new T.Mesh(cardGeo, backMat), face = new T.Mesh(new T.PlaneGeometry(CW - .1, (CW - .1) * 474 / 768), new T.MeshStandardMaterial({ map, roughness: .7 }));
-    face.position.z = .0215; body.castShadow = body.receiveShadow = face.receiveShadow = true; m.add(body, face); m.userData.map = map; g.add(m); return m;
+    }) }); if (!text) blank = mat;
+    const m = new T.Mesh(cardGeo, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m;
   };
-  const trash = m => { g.remove(m); m.userData.map.dispose(); m.children[1].material.dispose(); };
+  const trash = m => { g.remove(m); if (m.material !== blank) { m.material.map.dispose(); m.material.dispose(); } };
   // newest card stands at the front of its box, older ones move back
   const slot = (i, back) => V(X[i], CH / 2 + .13 + Math.min(back, 4) * .045, .2 - Math.min(back, 5) * .085);
   const settleIn = i => { while (filed[i].length > 5) trash(filed[i].shift()); };
@@ -46,8 +45,8 @@ export function sortScene(S, names) {
 
   return {
     build(group) {
-      g = group; cardGeo = plate(round(CW, CH, .07), .04, .008, 5); backMat = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .7 });
-      const white = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .45 }), black = new T.MeshStandardMaterial({ color: '#0c0c0c', roughness: .5 });
+      g = group; cardGeo = plate(round(CW, CH, .07), .04, .008, 5); { const p = cardGeo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / CW + .5; uv[i * 2 + 1] = p.getY(i) / CH + .5; } cardGeo.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
+      const white = plain('#ffffff'), black = plain('#0c0c0c');
       names.forEach((name, i) => {
         const mat = i === 3 ? black : white, W = 1.36, k = new Kit(); k.add(mat, box(W, .66, .05, .02), X[i], .33, .33).add(mat, box(W, .84, .05, .02), X[i], .42, -.33).add(mat, box(.05, .74, .66, .02), X[i] - W / 2 + .025, .37, 0).add(mat, box(.05, .74, .66, .02), X[i] + W / 2 - .025, .37, 0).add(mat, box(W, .05, .66, .02), X[i], .03, 0).to(g);
         const words = name.split(' '), lines = words.length > 1 ? [words.slice(0, -1).join(' '), words.at(-1)] : [name];

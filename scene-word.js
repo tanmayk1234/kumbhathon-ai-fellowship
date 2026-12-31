@@ -1,7 +1,7 @@
 // Hero: the word AGENTS is six loose letters. The arm's only goal is to keep them in order.
 import * as C from './vendor/cannon-es.min.js';
 import { T, V, DOWN, clamp, glyphShape } from './live.js';
-import { plate } from './robot.js';
+import { plate, plain, Kit } from './robot.js';
 
 const WORD = 'AGENTS', H = 1.06, DEPTH = .3, GAP = .09, FWD = V(0, 0, 1);
 
@@ -10,7 +10,7 @@ export function wordScene(S, say) {
   const mat = new C.Material(), ballMat = new C.Material(); world.addContactMaterial(new C.ContactMaterial(mat, mat, { friction: .45, restitution: .12 })); world.addContactMaterial(new C.ContactMaterial(mat, ballMat, { friction: .3, restitution: .45 }));
   const wall = (x, y, z, rx, ry) => { const b = new C.Body({ mass: 0, material: mat, shape: new C.Plane() }); b.position.set(x, y, z); b.quaternion.setFromEuler(rx, ry, 0); world.addBody(b); return b; };
   wall(0, 0, 0, -Math.PI / 2, 0); wall(0, 0, -.62, 0, 0); const front = wall(0, 0, 1.5, 0, Math.PI), left = wall(-3.4, 0, 0, 0, Math.PI / 2), right = wall(3.4, 0, 0, 0, -Math.PI / 2);
-  const ink = new T.MeshPhysicalMaterial({ color: '#0c0c0c', roughness: .42, clearcoat: .5, clearcoatRoughness: .3 });
+  const ink = new T.MeshStandardMaterial({ color: '#0b0b0b', roughness: .3 });
   const L = []; let ball = null, grabbed = null, held = null, touched = false, idleFor = 0, bowls = 0, shown = '', calm = 0;
   const q0 = new C.Quaternion(), up = new C.Vec3(), tmp = new C.Vec3(), a = V(), b = V(), tq = new T.Quaternion(), eul = new T.Euler(), Y = V(0, 1, 0);
   const tell = (s, d) => { const k = s + d; if (k !== shown) { shown = k; say(s, d); } };
@@ -78,8 +78,7 @@ export function wordScene(S, say) {
         const body = new C.Body({ mass: 1, material: mat, shape: new C.Box(new C.Vec3(p.w / 2 - .01, p.h / 2, DEPTH / 2)), linearDamping: .08, angularDamping: .18, sleepSpeedLimit: .18, sleepTimeLimit: .35 }); world.addBody(body);
         const l = { ch: p.ch, w: p.w, h: p.h, x: x + p.w / 2, mesh, pick, body }; pick.userData.l = l; L.push(l); x += p.w + GAP;
       }
-      const bm = new T.MeshPhysicalMaterial({ color: '#A3160F', roughness: .35, clearcoat: .6 }), seam = new T.MeshStandardMaterial({ color: '#f1e6d2', roughness: .8 }), m = new T.Mesh(new T.SphereGeometry(.19, 40, 28), bm);
-      for (const y of [-.018, .018]) { const s = new T.Mesh(new T.TorusGeometry(.189, .006, 6, 60), seam); s.position.z = y; m.add(s); } m.castShadow = true; m.visible = false; g.add(m);
+      const seam = plain('#f1e6d2'), m = new Kit().add(plain('#A3160F'), new T.SphereGeometry(.19, 36, 24)).add(seam, new T.TorusGeometry(.189, .006, 6, 48), 0, 0, -.018).add(seam, new T.TorusGeometry(.189, .006, 6, 48), 0, 0, .018).to(new T.Group()); m.visible = false; g.add(m);
       ball = { mesh: m, on: false, life: 0, body: new C.Body({ mass: 1.5, material: ballMat, shape: new C.Sphere(.19), linearDamping: .12, angularDamping: .2 }) }; ball.body.position.set(0, -9, 0); ball.body.type = C.Body.DYNAMIC; world.addBody(ball.body); ball.body.sleep();
       scatter();
     },

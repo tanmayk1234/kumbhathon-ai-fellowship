@@ -25,9 +25,9 @@ export function createLive(canvas, { reduced = false, small = false } = {}) {
   const scene = new T.Scene(), pm = new T.PMREMGenerator(gl); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .5; pm.dispose();
   const cam = new T.PerspectiveCamera(24, 1, .5, 60);
   const key = new T.DirectionalLight('#fff', 2.6); key.position.set(-4, 9, 6.5); key.target.position.set(0, .8, 0); key.castShadow = true;
-  key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -5.2, right: 5.2, top: 4.6, bottom: -3.4, near: 2, far: 20 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 5;
+  key.shadow.mapSize.set(1024, 1024); gl.shadowMap.autoUpdate = false; Object.assign(key.shadow.camera, { left: -5.2, right: 5.2, top: 4.6, bottom: -3.4, near: 2, far: 20 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 5;
   const sky = new T.HemisphereLight('#fff', '#9CCBEA', 1.15); scene.add(key, key.target, sky);
-  const floor = new T.Mesh(new T.PlaneGeometry(60, 40), new T.ShadowMaterial({ opacity: .28, color: '#08263c' })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const floor = new T.Mesh(new T.PlaneGeometry(11, 6.4), new T.ShadowMaterial({ opacity: .28, color: '#08263c' })); floor.rotation.x = -Math.PI / 2; floor.position.z = -.9; floor.receiveShadow = true; scene.add(floor);
   const bot = makeRobot(); scene.add(bot.root);
 
   const S = { gl, scene, cam, bot, key, sky, floor, reduced, small, T, w: 1, h: 1, time: 0, hand: { p: V(0, 2.2, 1), d: V(0, 0, 1), j: V(0, 0, 1) }, script: null, pointer: { x: 0, y: 0, inside: false, down: false, last: -99 }, scenes: {}, now: null };
@@ -87,7 +87,7 @@ export function createLive(canvas, { reduced = false, small = false } = {}) {
     if (S.now?.name === name && S.el === el) return; S.now?.leave?.(); if (S.now) S.now.group.visible = false;
     S.el = el; S.now = S.scenes[name]; S.now.group.visible = true; S.script = null; S.held = null; el.prepend(canvas);
     const c = paint[el.closest('[data-tone]')?.dataset.tone] || paint.sky; sky.groundColor.set(c[0]); floor.material.color.set(c[1]);
-    S.resize(true); S.now.enter?.(); frames = -25; slow = 0;
+    S.resize(true); S.now.enter?.(); frames = -25; slow = 0; odd = 0;
   };
   let ratio = Math.min(devicePixelRatio || 1, small ? 1.5 : 1.6);
   S.resize = force => { if (!S.el) return; const r = S.el.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height); if (!force && w === S.w && h === S.h) return; S.w = w; S.h = h; gl.setPixelRatio(ratio); gl.setSize(w, h, false); S.now?.layout?.(); };
@@ -97,10 +97,12 @@ export function createLive(canvas, { reduced = false, small = false } = {}) {
     raf = requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .05);
     // drop the resolution when a device cannot keep up
     if (++frames > 0) { if (raw > .024) slow++; if (frames === 60) { if (slow > 36 && ratio > .76) { ratio = Math.max(.75, ratio * .82); S.resize(true); } frames = slow = 0; } }
-    S.step(dt); gl.render(scene, cam);
+    S.step(dt); S.draw();
   };
   S.step = dt => { S.time += dt; const s = S.now; if (!s) return; s.before?.(dt); if (S.script) { const r = S.script.next(dt); if (r.done && S.script) S.script = null; } else s.idle?.(dt); bot.solve(S.hand.p, S.hand.d, S.hand.j); bot.update(dt); carry(dt); s.after?.(dt); };
-  S.draw = () => gl.render(scene, cam);
+  let odd = 0; S.draw = () => { gl.shadowMap.needsUpdate = !(odd++ & 1); gl.render(scene, cam); }; // shadows refresh every other frame
+  S.warm = async () => { // draw every stage once, small and unseen, so nothing stutters when you scroll to it
+    const t = new T.WebGLRenderTarget(16, 16); for (const s of Object.values(S.scenes)) if (s !== S.now) { await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 1500 })); const v = S.now?.group; if (v) v.visible = false; s.group.visible = true; gl.setRenderTarget(t); gl.render(scene, cam); gl.setRenderTarget(null); s.group.visible = s === S.now; if (S.now) S.now.group.visible = true; } t.dispose(); };
   S.play = on => { if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); } if (!on && raf) { cancelAnimationFrame(raf); raf = 0; } };
   S.playing = () => !!raf;
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); S.play(false); document.documentElement.classList.add('no3d'); });

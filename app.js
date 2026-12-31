@@ -131,6 +131,6 @@ async function start() {
     const up = e => { if (!taken) return; S.now.release?.(); if (e.type === 'pointerup' && Math.hypot(e.clientX - sx, e.clientY - sy) < 7 && performance.now() - st < 350) S.now.tap?.(S.pointer.x, S.pointer.y); setTimeout(() => taken = false, 0); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('click', e => { if (S.el === el && e.target === canvas && !taken) { const q = at(e, el); S.now.tap?.(q.x, q.y); } });
   }
-  live = S; pick(); S.play(false); await S.gl.compileAsync(S.scene, S.cam); pick(); S.draw(); root.classList.add('ready'); if (S.now?.name === 'word' || !S.now) say('Letters are out of place', 'Starts work'); window.__live = S;
+  live = S; pick(); S.play(false); await S.gl.compileAsync(S.scene, S.cam); pick(); S.draw(); root.classList.add('ready'); S.warm(); if (S.now?.name === 'word' || !S.now) say('Letters are out of place', 'Starts work'); window.__live = S;
 }
 start().catch(e => { console.warn('Robot unavailable:', e.message); root.classList.add('no3d'); say('Six letters in place', 'Rests. This browser cannot run it.'); });

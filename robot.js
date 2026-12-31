@@ -26,12 +26,15 @@ export function plate(shape, t, b = .02, curve = 20) { // flat part with rounded
   const g = new T.ExtrudeGeometry(shape, { depth: t - 2 * b, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 4, curveSegments: curve });
   g.translate(0, 0, -(t - 2 * b) / 2); return toCreasedNormals(g, .62);
 }
-export class Kit { // collects parts and merges them into one mesh per material
+const baked = new T.MeshStandardMaterial({ vertexColors: true, roughness: .48 });
+export const plain = (color) => { const m = new T.MeshStandardMaterial({ color, roughness: .48 }); m.userData.bake = true; return m; };
+export class Kit { // merges parts: plain colours into one mesh, special materials into one mesh each
   constructor() { this.m = new Map(); }
   add(mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(s, s, s)));
+    if (mat.userData.bake) { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) mat.color.toArray(c, i * 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); mat = baked; }
     if (!this.m.has(mat)) this.m.set(mat, []); this.m.get(mat).push(g); return this;
   }
   to(group) {
@@ -59,16 +62,15 @@ export function emblem(g, s, line, fill) {
 export function makeRobot() {
   const std = (color, roughness, metalness = 0, o = {}) => new T.MeshStandardMaterial({ color, roughness, metalness, ...o });
   const M = {
-    paint: new T.MeshPhysicalMaterial({ color: '#C9431C', roughness: .46, clearcoat: .55, clearcoatRoughness: .22 }),
-    joint: std('#141414', .5), shell: std('#F3F3F0', .38), steel: std('#C9CED2', .28, 1), pad: std('#FFB414', .75),
-    glass: new T.MeshPhysicalMaterial({ color: '#05070a', roughness: .06, clearcoat: 1, clearcoatRoughness: .02 }),
+    paint: std('#C9431C', .34), shell: std('#F3F3F0', .38), glass: std('#05070a', .05),
+    joint: plain('#141414'), white: plain('#F3F3F0'), steel: plain('#A9B0B5'), pad: plain('#FFB414'),
     light: new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
   };
   const root = new T.Group(), yaw = new T.Group(), sh = new T.Group(), el = new T.Group(), wp = new T.Group(), wy = new T.Group(), roll = new T.Group();
   root.add(yaw); yaw.position.y = .42; yaw.add(sh); sh.position.y = H0 - .42; sh.add(el); el.position.y = L1; el.add(wp); wp.position.y = L2; wp.add(wy); wy.add(roll);
 
   // base
-  let k = new Kit().add(M.joint, drum(.82, .07, .02)).add(M.paint, drum(.64, .3, .05), 0, .07).add(M.shell, drum(.585, .055, .012), 0, .365);
+  let k = new Kit().add(M.joint, drum(.82, .07, .02)).add(M.paint, drum(.64, .3, .05), 0, .07).add(M.white, drum(.585, .055, .012), 0, .365);
   for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2 + .2; k.add(M.steel, new T.CylinderGeometry(.036, .036, .05, 6), Math.cos(a) * .725, .09, Math.sin(a) * .725); }
   k.to(root);
 
@@ -84,7 +86,7 @@ export function makeRobot() {
   k = new Kit();
   for (const s of [-1, 1]) {
     k.add(M.paint, plate(cheek, .115, .03, 26), 0, 0, s * .262);
-    k.add(M.joint, drum(.275, .075, .022), 0, 0, s * .315, s * PI / 2).add(M.shell, new T.TorusGeometry(.225, .012, 10, 56), 0, 0, s * .39);
+    k.add(M.joint, drum(.275, .075, .022), 0, 0, s * .315, s * PI / 2).add(M.white, new T.TorusGeometry(.225, .012, 8, 48), 0, 0, s * .39);
     k.add(M.joint, drum(.205, .06, .02), 0, L1, s * .315, s * PI / 2).add(M.steel, new T.CylinderGeometry(.06, .06, .03, 6), 0, L1, s * .38, PI / 2);
     for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; k.add(M.steel, tube(.017, .014, 10), Math.cos(a) * .15, L1 + Math.sin(a) * .15, s * .377, PI / 2); }
   }
@@ -95,10 +97,10 @@ export function makeRobot() {
   // forearm, with a tail that the linkage pushes
   k = new Kit().add(M.paint, plate(capsule2(.235, .145, L2 - .36), .3, .05, 24)).add(M.joint, tube(.215, .4, 40), 0, 0, 0, PI / 2);
   k.add(M.joint, plate(capsule2(.15, .085, .42), .16, .03), 0, 0, 0, 0, 0, PI).add(M.steel, tube(.04, .22, 20), 0, -.42, 0, PI / 2);
-  k.add(M.joint, drum(.155, .16, .03), 0, L2 - .36).add(M.shell, drum(.15, .05, .012), 0, L2 - .2);
+  k.add(M.joint, drum(.155, .16, .03), 0, L2 - .36).add(M.white, drum(.15, .05, .012), 0, L2 - .2);
   k.add(M.joint, plate(capsule2(.12, .15, .16), .2, .03), 0, L2 - .16).add(M.paint, tube(.115, .27, 32), 0, L2, 0, PI / 2).add(M.steel, tube(.04, .285, 20), 0, L2, 0, PI / 2).to(el);
   const name = new T.MeshStandardMaterial({ transparent: true, roughness: .5, map: canvasTexture(1024, 160, (g, w, h) => { g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 118px "Anek Latin",sans-serif'; g.fontStretch = 'expanded'; g.fillText('KUMBHATHON', w / 2, h / 2 + 10, w - 20); }) });
-  for (const s of [-1, 1]) { const m = new T.Mesh(new T.PlaneGeometry(1.24, .194), name); m.position.set(0, .87, s * .1515); m.rotation.set(0, s < 0 ? PI : 0, 0); m.rotateZ(PI / 2 * s); el.add(m); }
+  for (const s of [-1, 1]) { const m = new T.Mesh(new T.PlaneGeometry(1.24, .194), name); m.receiveShadow = false; m.position.set(0, .87, s * .1515); m.rotation.set(0, s < 0 ? PI : 0, 0); m.rotateZ(PI / 2 * s); el.add(m); }
 
   // linkage: a crank at the shoulder and a rod to the forearm tail, always parallel to the upper arm
   const crank = new T.Group(); yaw.add(crank); crank.position.y = H0 - .42;
@@ -121,11 +123,12 @@ export function makeRobot() {
   });
 
   // cables hang and swing between fixed points
+  const cableMat = std('#141414', .5);
   const cable = (pa, a, pb, b, sag, rad = .034) => {
     const N = 22, K = 7, g = new T.BufferGeometry(), pos = new Float32Array((N + 1) * (K + 1) * 3), nor = new Float32Array(pos.length), ix = [];
     for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) { const u = i * (K + 1) + j, v = u + K + 1; ix.push(u, u + 1, v, v, u + 1, v + 1); }
     g.setIndex(ix); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3));
-    const m = new T.Mesh(g, M.joint); m.frustumCulled = false; m.castShadow = true; root.add(m);
+    const m = new T.Mesh(g, cableMat); m.frustumCulled = false; m.castShadow = true; root.add(m);
     const A = new T.Vector3(), D = new T.Vector3(), P = new T.Vector3(), Q = new T.Vector3(), t = new T.Vector3(), n = new T.Vector3(), bn = new T.Vector3(), c = new T.Vector3(), inv = new T.Matrix4();
     return () => {
       inv.copy(root.matrixWorld).invert();
@@ -142,7 +145,7 @@ export function makeRobot() {
     };
   };
   const V = (x, y, z) => new T.Vector3(x, y, z);
-  const cables = [cable(yaw, { p: V(-.42, .3, .2), d: V(-1, .2, .15) }, el, { p: V(-.12, -.05, .19), d: V(-1, -.35, .2) }, .75), cable(el, { p: V(-.17, .3, .1), d: V(-1, .3, 0) }, wp, { p: V(-.1, .12, .06), d: V(-1, 0, 0) }, .42, .024)];
+  const cables = [cable(yaw, { p: V(-.4, .3, .2), d: V(-1, .35, .1) }, sh, { p: V(-.22, L1 - .3, .2), d: V(-1, -.5, .05) }, .52), cable(el, { p: V(-.17, .3, .1), d: V(-1, .3, 0) }, wp, { p: V(-.1, .12, .06), d: V(-1, 0, 0) }, .42, .024)];
 
   // ---- motion ---------------------------------------------------------------
   const q = [0, .2, 1.6, 1.3, 0, 0], v = [0, 0, 0, 0, 0, 0], goal = q.slice(), W = [6.5, 7, 8, 11, 11, 12];
@@ -171,7 +174,7 @@ export function makeRobot() {
       const g = f + p, w = goal[4]; X.set(sy * Math.cos(g), -Math.sin(g), cy * Math.cos(g)); // hand X
       Y.set(sy * Math.sin(g), Math.cos(g), cy * Math.sin(g)); Z.set(cy, 0, -sy);
       J.copy(Z).multiplyScalar(Math.cos(w)).addScaledVector(Y, -Math.sin(w)); // hand Z after the sideways turn
-      let t = Math.atan2(jaw.dot(X), jaw.dot(J)); while (t - q[5] > PI / 2) t -= PI; while (t - q[5] < -PI / 2) t += PI; goal[5] = t;
+      let t = Math.atan2(jaw.dot(X), jaw.dot(J)); t += Math.round((goal[5] - t) / PI) * PI; if (Math.abs(t) > 5.5) t -= Math.sign(t) * 2 * PI; if (isFinite(t)) goal[5] = t; // unwind before the wrist cable would twist
     }
     for (let i = 0; i < 6; i++) goal[i] = clamp(goal[i], lim[i][0], lim[i][1]);
   };
