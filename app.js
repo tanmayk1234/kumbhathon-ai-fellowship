@@ -102,7 +102,7 @@ open(0);
 
 // ---- nav takes the colour of the section under it ----------------------------------------
 const tones = $$('[data-tone]'), nav = $('nav'), links = $$('nav li a'); let queued = 0;
-const look = () => { queued = 0; let t = tones[0], id = ''; for (const e of tones) if (e.getBoundingClientRect().top <= 66) t = e; for (const e of $$('main [id].s')) if (e.getBoundingClientRect().top <= innerHeight * .4) id = e.id; if (nav.dataset.on !== t.dataset.tone) nav.dataset.on = t.dataset.tone; links.forEach(a => a.classList.toggle('on', a.hash === '#' + id)); };
+const look = () => { queued = 0; let t = tones[0], id = ''; for (const e of tones) if (e.getBoundingClientRect().top <= 66) t = e; for (const e of $$('main section[id]')) if (e.getBoundingClientRect().top <= innerHeight * .4) id = e.id; if (nav.dataset.on !== t.dataset.tone) nav.dataset.on = t.dataset.tone; links.forEach(a => a.classList.toggle('on', a.hash === '#' + id)); };
 addEventListener('scroll', () => { if (!queued) queued = requestAnimationFrame(look); }, { passive: true }); look();
 
 // ---- the robot --------------------------------------------------------------------------------
