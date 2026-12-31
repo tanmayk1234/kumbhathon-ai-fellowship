@@ -81,6 +81,9 @@ open(0);
 const tones = $$('[data-tone]'), nav = $('nav'), links = $$('nav li a'), dive = $('.dive'), hero = $('.hero'), NAV = 64; let queued = 0, deep = 0;
 const look = () => { queued = 0; let t = tones[0], id = ''; for (const e of tones) if (e.getBoundingClientRect().top <= NAV + 2) t = e; for (const e of $$('main section[id]')) if (e.getBoundingClientRect().top <= innerHeight * .4) id = e.id; const tone = t === hero && deep > .8 ? 'ink' : t.dataset.tone; if (nav.dataset.on !== tone) nav.dataset.on = tone; links.forEach(a => a.classList.toggle('on', a.hash === '#' + id)); };
 addEventListener('scroll', () => { if (!queued) queued = requestAnimationFrame(look); }, { passive: true }); look();
+// a shared link to a section has to land on it, even though the page grows when the robot arrives
+let moved = false; for (const t of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(t, () => { moved = true; }, { once: true, passive: true });
+const land = () => { const e = !moved && location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (e) scrollTo({ top: Math.ceil(e.getBoundingClientRect().top + scrollY - NAV), behavior: 'instant' }); }, settle = () => [0, 200, 700].forEach(t => setTimeout(land, t)); addEventListener('load', settle);
 
 // ---- the robot --------------------------------------------------------------------------------
 async function begin() {
@@ -126,6 +129,6 @@ async function begin() {
     el.addEventListener('click', e => { if (S.el === el && e.target === canvas && !taken) { const q = at(e, el); S.now.tap?.(q.x, q.y); } });
   }
   const sb = $('#snd'); sb.hidden = false; sb.onclick = () => { const on = snd.toggle(); sb.setAttribute('aria-pressed', on); };
-  live = S; window.__live = S; pick(); S.play(false); await S.gl.compileAsync(S.scene, S.cam); pick(); S.draw(); root.classList.add('ready'); S.warm(); if (myName) S.scenes.word.spell(myName); post.splice(0).forEach(J => S.scenes.office.send(J));
+  live = S; window.__live = S; pick(); S.play(false); await S.gl.compileAsync(S.scene, S.cam); pick(); S.draw(); root.classList.add('ready'); settle(); S.warm(); if (myName) S.scenes.word.spell(myName); post.splice(0).forEach(J => S.scenes.office.send(J));
 }
-begin().catch(e => { console.warn('Robot unavailable:', e); root.classList.add('no3d'); flat3d = true; tell(post.pop() || JOBS[0]); say('Letters in place', 'Rests. This browser cannot run it.'); });
+begin().catch(e => { console.warn('Robot unavailable:', e); root.classList.add('no3d'); settle(); flat3d = true; tell(post.pop() || JOBS[0]); say('Letters in place', 'Rests. This browser cannot run it.'); });
