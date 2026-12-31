@@ -49,7 +49,7 @@ const paint = () => {
     ready: ['', '<button class="btn" data-go="run">Run the test</button>'], running: [seen.length ? `<b>${n}</b> of ${seen.length} so far` : 'Sorting…', ''],
     teach: [`<b>${n} of 6</b> ${left ? rules.some(r => r.n) && seen.some((r, i) => !r.ok && rules.some(k => k.from === i && k.used)) ? 'One lesson clashed with another. Tap a better word.' : 'Tap the word it should have noticed.' : 'It has learned. Test it again.'}`, `<button class="btn" data-go="run" ${left === seen.length - n ? 'disabled' : ''}>Test it again</button>`],
     won: ['<b>6 of 6</b> It looks clever now.', '<button class="btn" data-go="new">Give it six it has never seen</button>'],
-    end: [`<b>${n} of 6</b> on new messages.`, `<p class="lead">It learned your words, not what people mean${seen[3] && !seen[3].ok ? '. It filed a fainting customer under Price' : ''}. Closing that gap is your 48-hour task, and it is what the fellowship teaches.</p><a class="btn" href="#selection">How to get in</a> <a class="btn alt" href="https://wa.me/?text=${encodeURIComponent(`I taught a robot to sort messages. It scored 6 of 6, then ${n} of 6 on new ones. Can you do better? ${URL_}/#try`)}" target="_blank" rel="noopener">Share my score</a> <button class="btn alt" data-go="reset">Start again</button>`],
+    end: [`<b>${n} of 6</b> on new messages.`, `<p class="lead">It learned your words, not what people mean${seen[3] && !seen[3].ok ? '. It filed a fainting customer under Price' : ''}. Closing that gap is what the fellowship teaches.</p><a class="btn" href="#selection">How to get in</a> <a class="btn alt" href="https://wa.me/?text=${encodeURIComponent(`I taught a robot to sort messages. It scored 6 of 6, then ${n} of 6 on new ones. Can you do better? ${URL_}/#try`)}" target="_blank" rel="noopener">Share my score</a> <button class="btn alt" data-go="reset">Start again</button>`],
   }[phase]; score.innerHTML = T[0]; act.innerHTML = T[1];
 };
 const run = () => {
@@ -62,38 +62,22 @@ $('#try').addEventListener('click', e => {
   if (b) { const g = b.dataset.go; if (g === 'reset') { rules = start0(); set = R1; seen = []; phase = 'ready'; paint(); return; } if (g === 'new') { set = R2; } run(); }
 }); paint();
 
-// ---- calendar: 22 weeks, block height is hours of work a week ------------------------
-const PH = [
-  { n: 'Learn', c: '#C2421D', dark: 1, w: 7, h: 12, done: 'You have shipped one small agent, with a first try by week two.' }, { n: 'Exams, light load', c: '#9CCBEA', w: 8, h: 2, done: 'You have finished one short course and spoken to two users.' },
-  { n: 'Build', c: '#FFB81C', w: 4, h: 12, done: 'Your squad has a working first version.' }, { n: 'Test with users', c: '#000000', dark: 1, w: 2, h: 12, done: 'At least 10 people outside the fellowship have used it.' },
-  { n: 'Demo day', c: '#C6DFB4', w: 1, h: 12, done: 'Squads have shown results to founders, faculty and Kumbhathon, and levels are announced.' }];
-const WK = ['Think with AI: ask well, doubt well.', 'Ship your first tiny agent.', 'Give it tools and data.', 'Give it memory and sources.', 'Make it work in Marathi and by voice.', 'Simulate users and break it.', 'Pick a problem and meet its users.',
-  ...Array(8).fill('One short course, one discussion every two weeks, and visits to test users. Nobody is removed during exams.'),
-  'Squads are re-formed and each one starts its project. First Saturday demo.', 'Keep building. Second Saturday demo.', 'Keep building. Third Saturday demo.', 'The first version has to work by Saturday.', 'Real users try it. Squads watch and write down what breaks.', 'Fix what broke. Work freezes on 11 July.', 'Demo day is Saturday 17 July.'];
-const weeks = PH.flatMap(p => Array.from({ length: p.w }, () => p)), fmt = d => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' }), slide = $('#slide');
-$('#bars').innerHTML = weeks.map(p => `<i style="height:${p.h / 12 * 100}%;background:${p.c}"></i>`).join('');
-const week = (i, loud) => {
-  const p = weeks[i], a = new Date(Date.UTC(2027, 1, 15 + i * 7)), b = new Date(a); b.setUTCDate(b.getUTCDate() + 5); $$('#bars i').forEach((e, n) => e.classList.toggle('on', n === i)); live?.scenes.weeks.show(i, loud);
-  $('#wk').innerHTML = `<div><p class="wn">Week ${i + 1}</p><p>${fmt(a)} to ${fmt(b)}<br>${p.n}, ${p.h} hours a week</p></div><p class="lead">${WK[i]}</p><p><b>${p.n.split(',')[0]} is done when</b><br>${p.done}</p>`; slide.setAttribute('aria-valuetext', `Week ${i + 1}, ${p.n}. ${WK[i]}`);
-};
-slide.oninput = () => week(+slide.value, 1); slide.onpointermove = e => { if (e.pointerType === 'mouse' && !e.buttons) { const r = slide.getBoundingClientRect(), v = clamp(Math.floor((e.clientX - r.left) / r.width * 22), 0, 21); if (+slide.value !== v) { slide.value = v; week(v, 1); } } }; week(0);
-
 // ---- projects -------------------------------------------------------------------------
 const P = [
-  ['Vendor helper', "Answers street vendors in Marathi on WhatsApp about stock, pricing and credit. Extends GrapeAI, Kumbhathon's agent for micro-entrepreneurs.", 'ANEK entrepreneurs', 'Answers 20 common questions correctly', 1],
-  ['Volunteer trainer', 'Plays a lost or unwell pilgrim and scores how a volunteer responds.', 'College NSS volunteers', '5 scenarios, answers checked by a doctor or trained first-aider', 1],
-  ['Nashik Monitor+', 'Writes a daily brief on rumours and civic issues from public news.', 'The Kumbhathon team', 'One brief a day for 14 days, every item linked to its source', 1],
-  ['Fair price mirror', 'You type what an auto, room or meal was quoted at. It compares that with fair prices the squad has collected.', 'Visitors at the bus stand', 'Covers 3 services in one part of the city'],
-  ['Scheme finder', 'Asks five simple questions, then lists government schemes that may fit and links the official page for each.', 'Small shop owners', '10 schemes, each checked against its official page'],
-  ["Residents' guide", 'Reads public notices on road closures, parking and water, and answers in plain Marathi.', 'Families near Panchavati', 'Answers from 25 real public notices, with the notice shown'],
-  ['Step-free routes', 'Finds a route without stairs for wheelchair users and older people, from a map the squad surveys on foot.', 'Wheelchair users and families with elders', 'One route surveyed end to end'],
-  ['Speak-to-form', 'Lets someone fill a long form by talking in Marathi, then reads it back before saving.', 'People who find forms hard', 'One made-up form, filled by voice in under 5 minutes'],
-  ['Lost bag matcher', 'Matches descriptions of lost and found items, even when two people describe the same bag differently.', 'A college lost-and-found desk', 'Finds the right match in 100 made-up reports'],
-  ['Clean ghat reporter', 'Turns a photo of litter into a clear report with the type, the place and a drafted complaint. A person sends it.', 'Adopt a Ghat volunteers', 'Sorts 50 photos the squad took itself'],
-  ['Nashik storyteller', 'Tells the story of a temple, a wada or a dish by voice, using only sources the squad has checked.', 'First-time visitors', 'A 5-stop walk in 3 languages'],
-  ['Agent breaker', "Pretends to be a confused, angry or tricky user and attacks other squads' agents to find where they fail.", 'The other nine squads', 'Finds 10 real failures and writes them up'],
+  ['Vendor helper', "Answers street vendors in Marathi on WhatsApp about stock, pricing and credit. Extends GrapeAI, Kumbhathon's agent for micro-entrepreneurs."],
+  ['Volunteer trainer', 'Plays a lost or unwell pilgrim and scores how a volunteer responds.'],
+  ['Nashik Monitor+', 'Writes a daily brief on rumours and civic issues from public news.'],
+  ['Fair price mirror', 'You type what an auto, room or meal was quoted at. It compares that with fair prices the squad has collected.'],
+  ['Scheme finder', 'Asks five simple questions, then lists government schemes that may fit and links the official page for each.'],
+  ["Residents' guide", 'Reads public notices on road closures, parking and water, and answers in plain Marathi.'],
+  ['Step-free routes', 'Finds a route without stairs for wheelchair users and older people, from a map the squad surveys on foot.'],
+  ['Speak-to-form', 'Lets someone fill a long form by talking in Marathi, then reads it back before saving.'],
+  ['Lost bag matcher', 'Matches descriptions of lost and found items, even when two people describe the same bag differently.'],
+  ['Clean ghat reporter', 'Turns a photo of litter into a clear report with the type, the place and a drafted complaint. A person sends it.'],
+  ['Nashik storyteller', 'Tells the story of a temple, a wada or a dish by voice, using only sources the squad has checked.'],
+  ['Agent breaker', "Pretends to be a confused, angry or tricky user and attacks other squads' agents to find where they fail."],
   ['Your problem', 'The form asks for one problem in Nashik you want an agent to handle. If you can name the people who have it and reach them, your squad can build it.']];
-$('#list').innerHTML = P.map((p, i) => `<li><h3><button type="button" id="p${i}" aria-expanded="false" aria-controls="d${i}">${p[0]}${p[4] ? '<small>Start here</small>' : ''}</button></h3><div id="d${i}" class="more"><div><p>${p[1]}</p>${p[2] ? `<dl><dt>Test it with</dt><dd>${p[2]}</dd><dt>First version</dt><dd>${p[3]}</dd></dl>` : ''}</div></div></li>`).join('');
+$('#list').innerHTML = P.map((p, i) => `<li><h3><button type="button" id="p${i}" aria-expanded="false" aria-controls="d${i}">${p[0]}</button></h3><div id="d${i}" class="more"><div><p>${p[1]}</p></div></div></li>`).join('');
 let hover = null, wait = 0, openAt = -1;
 const open = (i, scroll) => { openAt = i; $$('#list li').forEach((l, n) => { const on = n === i; l.classList.toggle('on', on); $('button', l).setAttribute('aria-expanded', on); $('.more', l).inert = !on; }); if (i >= 0) live?.scenes.things.show(i); if (scroll) setTimeout(() => $('#p' + i).scrollIntoView({ block: innerWidth < 900 ? 'end' : 'center', behavior: smooth }), 60); };
 $('#list').onclick = e => { const b = e.target.closest('button'); if (b) { const i = +b.id.slice(1); clearTimeout(wait); hover = b.closest('li'); open(i === openAt ? -1 : i); } };
@@ -111,10 +95,10 @@ addEventListener('scroll', () => { if (!queued) queued = requestAnimationFrame(l
 // ---- the robot --------------------------------------------------------------------------------
 async function begin() {
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('no WebGL 2'); probe.getExtension('WEBGL_lose_context')?.loseContext();
-  const [{ createLive }, { wordScene }, { sortScene }, { weeksScene }, { thingsScene, applyScene }, { squadsScene }] = await Promise.all(['live', 'scene-word', 'scene-sort', 'scene-weeks', 'scene-things', 'scene-squads'].map(m => import(`./${m}.js`)));
+  const [{ createLive }, { wordScene }, { sortScene }, { thingsScene, applyScene }, { squadsScene }] = await Promise.all(['live', 'scene-word', 'scene-sort', 'scene-things', 'scene-squads'].map(m => import(`./${m}.js`)));
   await Promise.race([Promise.all([document.fonts.load('800 100px "Anek Latin"'), document.fonts.load('600 60px "Anek Devanagari"', 'मराठी')]), new Promise(r => setTimeout(r, 4000))]);
   const canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true'); const S = createLive(canvas, { reduced, small: Math.min(innerWidth, innerHeight) < 700 }), snd = makeSound(), heroStage = $('.hero .stage'), flat = $$('.hero .t, .hero .pitch, .hero .due'), iris = $('.iris'), tag = $('#tag');
-  S.add('word', wordScene(S, say)); S.add('eye', { of: 'word', eye: true }); S.add('sort', sortScene(S, BOX)); S.add('weeks', weeksScene(S, weeks)); S.add('things', thingsScene(S, i => open(i, true)));
+  S.add('word', wordScene(S, say)); S.add('eye', { of: 'word', eye: true }); S.add('sort', sortScene(S, BOX)); S.add('things', thingsScene(S, i => open(i, true)));
   S.add('squads', squadsScene(S, s => { $('#sq').textContent = `${myName || 'You'} ${myName ? 'is' : 'are'} in squad ${s + 1}. Pick another squad to move.`; }));
   S.add('apply', applyScene(S, () => { const g = $('#go'); if (!S.el || g.hidden || !g.offsetParent) return null; const r = g.getBoundingClientRect(), s = S.el.getBoundingClientRect(); return [r.right - s.left, r.top + r.height / 2 - s.top]; }));
   S.fx = snd.fx; S.settled = w => { if (w === myName && mine.hidden && nameForm.hidden === false && $('#nmhint').textContent) named(); };
@@ -134,7 +118,7 @@ async function begin() {
 
   const stages = $$('[data-scene]'), pick = () => { // run only the stage you can see
     let best = null, area = 0; for (const e of stages) { const r = e.getBoundingClientRect(), a = Math.min(innerHeight, r.bottom) - Math.max(0, r.top); if (a > area) { area = a; best = e; } }
-    if (!best || area < 40) { S.play(false); snd.hush(); return; } if (S.el !== best) { S.enter(best.dataset.scene, best); if (best.dataset.scene === 'things' && openAt >= 0) S.now.show(openAt); if (best.dataset.scene === 'weeks') S.now.show(+slide.value); } S.play(!document.hidden); if (document.hidden) snd.hush();
+    if (!best || area < 40) { S.play(false); snd.hush(); return; } if (S.el !== best) { S.enter(best.dataset.scene, best); if (best.dataset.scene === 'things' && openAt >= 0) S.now.show(openAt); } S.play(!document.hidden); if (document.hidden) snd.hush();
   };
   let p = 0; const later = () => { if (!p) p = requestAnimationFrame(() => { p = 0; pick(); }); }, sized = () => { flat.forEach(e => { delete e.dataset.x; delete e.dataset.y; e.style.cssText = ''; }); S.resize(); later(); };
   addEventListener('scroll', () => { later(); $('#cur').classList.remove('on'); }, { passive: true }); document.addEventListener('visibilitychange', pick); new ResizeObserver(sized).observe(document.body); addEventListener('resize', sized);
