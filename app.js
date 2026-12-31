@@ -1,11 +1,11 @@
 // Page logic. Everything here works without the 3D robot; the robot is added on top when the device can draw it.
 import { makeSound } from './sound.js';
-const CLOSES = '2027-01-16T00:00+05:30', URL_ = 'https://kumbhathon-ai-fellowship.vercel.app'; // closes at midnight after 15 January, Nashik time
+const CLOSES = '2027-01-11T00:00+05:30', URL_ = 'https://kumbhathon-ai-fellowship.vercel.app'; // closes at midnight after 10 January, Nashik time
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], root = document.documentElement, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches, esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), smooth = reduced ? 'auto' : 'smooth';
 let live = null, myName = ''; root.classList.add('js'); if (reduced) root.classList.add('calm');
 
-// ---- applications: open now, closed after 15 January --------------------------
+// ---- applications: open now, closed after 10 January --------------------------
 const two = n => String(n).padStart(2, '0');
 (function tick() {
   const s = Math.floor((Date.parse(CLOSES) - Date.now()) / 1e3);
@@ -25,7 +25,7 @@ nameForm.onsubmit = async e => {
 };
 const named = () => { nameForm.hidden = true; mine.hidden = false; $('#nmhint').textContent = ''; };
 $('#again').onclick = () => { mine.hidden = true; nameForm.hidden = false; $('#nm').value = ''; $('#nm').focus(); };
-let blob = null; const pd = $('#pd'), shareText = () => `${myName} ${/[\u0900-\u097F]/.test(myName) ? 'AI एजंट बनवणार! आणि तुम्ही?' : 'wants to build AI agents. Do you?'} Kumbhathon AI Fellowship, Nashik. Apply by 15 January: ${URL_}`;
+let blob = null; const pd = $('#pd'), shareText = () => `${myName} ${/[\u0900-\u097F]/.test(myName) ? 'AI एजंट बनवणार! आणि तुम्ही?' : 'wants to build AI agents. Do you?'} Kumbhathon AI Fellowship, Nashik. Apply by 10 January: ${URL_}`;
 $('#poster').onclick = async e => {
   const b = e.currentTarget; b.disabled = true; try { const { makePoster } = await import('./poster.js'); if (live && live.now !== live.scenes.word) { scrollTo({ top: 0 }); await new Promise(r => setTimeout(r, 120)); } blob = await makePoster(myName, live); const u = URL.createObjectURL(blob); $('#pd img').src = u; $('#save').href = u; $('#save').download = 'kumbhathon-ai-fellowship-poster.png'; $('#share').hidden = !navigator.canShare?.({ files: [new File([blob], 'p.png', { type: 'image/png' })] }); pd.showModal(); } finally { b.disabled = false; }
 };
