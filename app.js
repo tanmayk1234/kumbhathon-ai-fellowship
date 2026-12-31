@@ -137,7 +137,7 @@ async function begin() {
     if (!best || area < 40) { S.play(false); snd.hush(); return; } if (S.el !== best) { S.enter(best.dataset.scene, best); if (best.dataset.scene === 'things' && openAt >= 0) S.now.show(openAt); if (best.dataset.scene === 'weeks') S.now.show(+slide.value); } S.play(!document.hidden); if (document.hidden) snd.hush();
   };
   let p = 0; const later = () => { if (!p) p = requestAnimationFrame(() => { p = 0; pick(); }); }, sized = () => { flat.forEach(e => { delete e.dataset.x; delete e.dataset.y; e.style.cssText = ''; }); S.resize(); later(); };
-  addEventListener('scroll', later, { passive: true }); document.addEventListener('visibilitychange', pick); new ResizeObserver(sized).observe(document.body); addEventListener('resize', sized);
+  addEventListener('scroll', () => { later(); $('#cur').classList.remove('on'); }, { passive: true }); document.addEventListener('visibilitychange', pick); new ResizeObserver(sized).observe(document.body); addEventListener('resize', sized);
 
   // pointer: look, grab, bowl, and a small label that says what a click will do
   const cur = $('#cur'); let taken = false, sx = 0, sy = 0, st = 0; const at = (e, el) => { const r = el.getBoundingClientRect(), q = S.pointer; q.x = e.clientX - r.left; q.y = e.clientY - r.top; q.inside = true; q.last = S.time; return q; };
