@@ -23,26 +23,35 @@ export function createLive(canvas, { reduced = false, small = false } = {}) {
   const gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.NeutralToneMapping; gl.setClearColor(0, 0);
   const scene = new T.Scene(), pm = new T.PMREMGenerator(gl); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .5; pm.dispose();
-  const cam = new T.PerspectiveCamera(24, 1, .5, 60);
+  const cam = new T.PerspectiveCamera(24, 1, .5, 60), eye = new T.PerspectiveCamera(56, 1, .05, 40); // the studio camera, and the one riding on the robot's wrist
   const key = new T.DirectionalLight('#fff', 2.6); key.position.set(-4, 9, 6.5); key.target.position.set(0, .8, 0); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); gl.shadowMap.autoUpdate = false; Object.assign(key.shadow.camera, { left: -5.2, right: 5.2, top: 4.6, bottom: -3.4, near: 2, far: 20 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 5;
   const sky = new T.HemisphereLight('#fff', '#9CCBEA', 1.15); scene.add(key, key.target, sky);
-  const floor = new T.Mesh(new T.PlaneGeometry(11, 6.4), new T.ShadowMaterial({ opacity: .28, color: '#08263c' })); floor.rotation.x = -Math.PI / 2; floor.position.z = -.9; floor.receiveShadow = true; scene.add(floor);
+  const floor = new T.Mesh(new T.PlaneGeometry(12, 9), new T.ShadowMaterial({ opacity: .28, color: '#08263c' })); floor.rotation.x = -Math.PI / 2; floor.position.z = -1.6; floor.receiveShadow = true; scene.add(floor);
   const bot = makeRobot(); scene.add(bot.root);
 
-  const S = { gl, scene, cam, bot, key, sky, floor, reduced, small, T, w: 1, h: 1, time: 0, hand: { p: V(0, 2.2, 1), d: V(0, 0, 1), j: V(0, 0, 1) }, script: null, pointer: { x: 0, y: 0, inside: false, down: false, last: -99 }, scenes: {}, now: null };
+  const S = { gl, scene, cam, main: cam, eye, bot, key, sky, floor, reduced, small, T, w: 1, h: 1, time: 0, hand: { p: V(0, 2.2, 1), d: V(0, 0, 1), j: V(0, 0, 1) }, script: null, pointer: { x: 0, y: 0, inside: false, down: false, last: -99 }, scenes: {}, now: null };
   const ray = new T.Raycaster(), ndc = new T.Vector2(), pl = new T.Plane();
-  S.rayAt = (x, y) => { ndc.set(x / S.w * 2 - 1, 1 - y / S.h * 2); ray.setFromCamera(ndc, cam); return ray; };
+  S.rayAt = (x, y) => { ndc.set(x / S.w * 2 - 1, 1 - y / S.h * 2); ray.setFromCamera(ndc, S.cam); return ray; };
   S.onPlane = (x, y, z, out) => { pl.normal.set(0, 0, 1); pl.constant = -z; return S.rayAt(x, y).ray.intersectPlane(pl, out); };
-  S.toScreen = v => { const p = v.clone().project(cam); return [(p.x + 1) / 2 * S.w, (1 - p.y) / 2 * S.h]; };
+  S.toScreen = v => { const p = v.clone().project(S.cam); return [(p.x + 1) / 2 * S.w, (1 - p.y) / 2 * S.h]; };
 
   // Fit a width and height (world units at depth z) into the stage's .room box, floor `foot` pixels above its bottom edge.
   // The picture is shifted like a view camera, so upright things stay upright on any screen shape.
   S.fit = ({ width, height, foot = 30, z = 0, eye = 2.6, aim = .9, fov = 24, cx = 0 }) => {
-    const st = S.el.getBoundingClientRect(), room = (S.el.querySelector('.room') || S.el).getBoundingClientRect(), rw = room.width, rh = room.height, rx = room.left - st.left + rw / 2, rb = room.bottom - st.top - foot;
+    let rw, rh, rx, rb; if (S.region) ({ rw, rh, rx, rb } = S.region); else { const st = S.el.getBoundingClientRect(), room = (S.el.querySelector('.room') || S.el).getBoundingClientRect(); rw = room.width; rh = room.height; rx = room.left - st.left + rw / 2; rb = room.bottom - st.top; } rb -= foot;
     const perU = Math.min(rw / width, (rh - foot) / height), dist = S.h / perU / 2 / Math.tan(fov * Math.PI / 360);
     cam.fov = fov; cam.aspect = S.w / S.h; cam.position.set(cx, eye, z + dist); cam.rotation.set(-Math.atan2(eye - aim, dist), 0, 0); cam.clearViewOffset(); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-    const [x, y] = S.toScreen(V(cx, 0, z)); cam.setViewOffset(S.w, S.h, x - rx, y - rb, S.w, S.h); cam.updateProjectionMatrix(); S.perU = perU; return perU;
+    const p = V(cx, 0, z).project(cam), x = (p.x + 1) / 2 * S.w, y = (1 - p.y) / 2 * S.h; S.base = [x - rx, y - rb]; S.perU = perU; S.setZoom(); return perU;
+  };
+  // Optical zoom: shows the picture k times larger, with the point (lx, ly) of the unzoomed picture moved to (mx, my)
+  S.setZoom = z => { const [ox, oy] = S.base; S.zoom = z || null; if (z) cam.setViewOffset(S.w, S.h, ox + z.lx - z.mx / z.k, oy + z.ly - z.my / z.k, S.w / z.k, S.h / z.k); else cam.setViewOffset(S.w, S.h, ox, oy, S.w, S.h); cam.updateProjectionMatrix(); };
+  const lensAt = V(); S.lens = () => { const z = S.zoom; cam.setViewOffset(S.w, S.h, ...S.base, S.w, S.h); lensAt.set(0, .54, 0).applyMatrix4(bot.head.matrixWorld); const d = cam.position.distanceTo(lensAt), p = lensAt.project(cam), out = [(p.x + 1) / 2 * S.w, (1 - p.y) / 2 * S.h, .1 * S.h / 2 / Math.tan(cam.fov * Math.PI / 360) / d]; S.setZoom(z); return out; };
+  // The wrist camera rides just in front of the hand on a steadied mount, so you can see what it is doing
+  const ep = V(), et = V(), el = V(); let fresh = true;
+  S.aimEye = dt => {
+    const p = S.tip(), k = fresh ? 1 : 1 - Math.exp(-dt * 7); ep.set(p.x + (p.x > .55 ? -.18 : .18), p.y + .62, p.z + 1.5); et.set(p.x, p.y - .42, p.z - .25);
+    if (fresh) { eye.position.copy(ep); el.copy(et); fresh = false; } else { eye.position.lerp(ep, k); el.lerp(et, k); } eye.up.set(0, 1, 0); eye.lookAt(el); eye.updateMatrixWorld();
   };
 
   // ---- arm scripts are generators, so any of them can be interrupted -----------
@@ -81,16 +90,23 @@ export function createLive(canvas, { reduced = false, small = false } = {}) {
   };
 
   // ---- stage switching ---------------------------------------------------------
-  S.add = (name, def) => { const group = new T.Group(); group.visible = false; scene.add(group); S.scenes[name] = { name, group, ...def }; def.build?.call(S.scenes[name], group); };
-  const paint = { sky: ['#9CCBEA', '#08263c'], gold: ['#FFB81C', '#6b3a00'], pista: ['#C6DFB4', '#22391a'], clay: ['#C2421D', '#4a1002'], white: ['#ffffff', '#1c2630'] };
+  S.add = (name, def) => { S.scenes[name] = { name, ...def }; };
+  const ready = s => { if (s.group) return s; s.group = new T.Group(); s.group.visible = false; scene.add(s.group); s.build?.(s.group); return s; }; // built the first time it is needed
+  const paint = { sky: ['#9CCBEA', '#08263c'], gold: ['#FFB81C', '#6b3a00'], pista: ['#C6DFB4', '#22391a'], ink: ['#9CCBEA', '#08263c'], clay: ['#C2421D', '#4a1002'], white: ['#ffffff', '#1c2630'] };
   S.enter = (name, el) => {
-    if (S.now?.name === name && S.el === el) return; S.now?.leave?.(); if (S.now) S.now.group.visible = false;
-    S.el = el; S.now = S.scenes[name]; S.now.group.visible = true; S.script = null; S.held = null; el.prepend(canvas);
+    if (S.el === el) return; const def = S.scenes[name], next = ready(def.of ? S.scenes[def.of] : def), same = next === S.now; if (!same) { S.now?.leave?.(); if (S.now) S.now.group.visible = false; S.script = null; S.held = null; }
+    S.el = el; S.now = next; S.cam = def.eye ? eye : cam; fresh = true; S.zoom = null; next.group.visible = true; el.prepend(canvas);
     const c = paint[el.closest('[data-tone]')?.dataset.tone] || paint.sky; sky.groundColor.set(c[0]); floor.material.color.set(c[1]);
-    S.resize(true); S.now.enter?.(); frames = -25; slow = 0; odd = 0;
+    S.resize(true); if (!same) S.now.enter?.(); frames = -25; slow = 0; odd = 0;
   };
   let ratio = Math.min(devicePixelRatio || 1, small ? 1.5 : 1.6);
-  S.resize = force => { if (!S.el) return; const r = S.el.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height); if (!force && w === S.w && h === S.h) return; S.w = w; S.h = h; gl.setPixelRatio(ratio); gl.setSize(w, h, false); S.now?.layout?.(); };
+  S.resize = force => { if (!S.el) return; const r = S.el.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height); if (!force && w === S.w && h === S.h) return; S.w = w; S.h = h; gl.setPixelRatio(ratio); gl.setSize(w, h, false); if (S.cam === eye) { eye.aspect = w / h; eye.fov = w / h > 1.25 ? 56 : 66; eye.updateProjectionMatrix(); } else S.now?.layout?.(); };
+
+  // Take a still at any size without disturbing the page, used for the poster
+  S.photo = (w, h, region, setup) => {
+    const kw = S.w, kh = S.h, kc = S.cam, q = bot.q.slice(), zoom = S.zoom; S.w = w; S.h = h; S.cam = cam; S.region = region; gl.setPixelRatio(1); gl.setSize(w, h, false); S.now.layout(); const undo = setup?.(); bot.apply(); gl.shadowMap.needsUpdate = true; gl.render(scene, cam);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(canvas, 0, 0); undo?.(); q.forEach((v, i) => bot.q[i] = v); S.region = null; S.w = kw; S.h = kh; S.cam = kc; S.resize(true); if (zoom) S.setZoom(zoom); bot.apply(); S.draw(); return c;
+  };
 
   let raf = 0, last = 0, slow = 0, frames = -25;
   const loop = t => {
@@ -99,10 +115,10 @@ export function createLive(canvas, { reduced = false, small = false } = {}) {
     if (++frames > 0) { if (raw > .024) slow++; if (frames === 60) { if (slow > 36 && ratio > .76) { ratio = Math.max(.75, ratio * .82); S.resize(true); } frames = slow = 0; } }
     S.step(dt); S.draw();
   };
-  S.step = dt => { S.time += dt; const s = S.now; if (!s) return; s.before?.(dt); if (S.script) { const r = S.script.next(dt); if (r.done && S.script) S.script = null; } else s.idle?.(dt); bot.solve(S.hand.p, S.hand.d, S.hand.j); bot.update(dt); carry(dt); s.after?.(dt); };
-  let odd = 0; S.draw = () => { gl.shadowMap.needsUpdate = !(odd++ & 1); gl.render(scene, cam); }; // shadows refresh every other frame
+  S.step = dt => { S.time += dt; const s = S.now; if (!s) return; s.before?.(dt); if (S.script) { const r = S.script.next(dt); if (r.done && S.script) S.script = null; } else s.idle?.(dt); bot.solve(S.hand.p, S.hand.d, S.hand.j); bot.update(dt); carry(dt); s.after?.(dt); if (S.cam === eye) { S.aimEye(dt); s.marks?.(); } S.tick?.(dt); };
+  let odd = 0; S.draw = () => { gl.shadowMap.needsUpdate = !(odd++ & 1); gl.render(scene, S.cam); }; // shadows refresh every other frame
   S.warm = async () => { // draw every stage once, small and unseen, so nothing stutters when you scroll to it
-    const t = new T.WebGLRenderTarget(16, 16); for (const s of Object.values(S.scenes)) if (s !== S.now) { await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 1500 })); const v = S.now?.group; if (v) v.visible = false; s.group.visible = true; gl.setRenderTarget(t); gl.render(scene, cam); gl.setRenderTarget(null); s.group.visible = s === S.now; if (S.now) S.now.group.visible = true; } t.dispose(); };
+    const t = new T.WebGLRenderTarget(16, 16); for (const s of Object.values(S.scenes)) if (s !== S.now && !s.of) { await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 1500 })); ready(s); const v = S.now?.group; if (v) v.visible = false; s.group.visible = true; gl.setRenderTarget(t); gl.render(scene, cam); gl.setRenderTarget(null); s.group.visible = s === S.now; if (S.now) S.now.group.visible = true; } t.dispose(); };
   S.play = on => { if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); } if (!on && raf) { cancelAnimationFrame(raf); raf = 0; } };
   S.playing = () => !!raf;
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); S.play(false); document.documentElement.classList.add('no3d'); });

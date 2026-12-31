@@ -112,8 +112,8 @@ export function makeRobot() {
   new Kit().add(M.shell, box(.2, .24, .2, .05), 0, .12).add(M.joint, tube(.085, .29, 28), 0, 0, 0, PI / 2).to(wp);
   k = new Kit().add(M.joint, drum(.13, .1, .02), 0, .17);
   const headP = [[0, .25], [.1, .25], [.17, .27], [.215, .32], [.225, .36], [.225, .4]].map(p => new T.Vector2(...p));
-  k.add(M.shell, new T.LatheGeometry(headP, 56)).add(M.light, new T.CylinderGeometry(.219, .219, .045, 56, 1, true), 0, .4225).add(M.shell, drum(.225, .075, .025), 0, .445);
-  k.add(M.glass, drum(.185, .03, .012), 0, .505).add(M.light, new T.TorusGeometry(.105, .009, 10, 48), 0, .537, 0, PI / 2).add(M.steel, drum(.062, .02, .006), 0, .53).add(M.glass, new T.SphereGeometry(.05, 24, 16), 0, .535);
+  k.add(M.shell, new T.LatheGeometry(headP, 56)).add(M.light, new T.CylinderGeometry(.219, .219, .045, 56, 1, true), 0, .4225).add(M.shell, drum(.225, .075, .025, 120), 0, .445);
+  k.add(M.glass, drum(.185, .03, .012, 160), 0, .505).add(M.light, new T.TorusGeometry(.105, .009, 12, 180), 0, .537, 0, PI / 2).add(M.steel, drum(.062, .02, .006, 96), 0, .53).add(M.glass, new T.SphereGeometry(.05, 40, 24), 0, .535);
   k.add(M.steel, box(.1, .05, .64, .02), .0, .5).to(roll);
   const finger = [new T.Group(), new T.Group()], fs = new T.Shape();
   fs.moveTo(0, 0); fs.lineTo(.13, 0); fs.lineTo(.13, .12); fs.lineTo(.07, TOOL - .5); fs.lineTo(.022, TOOL - .5); fs.lineTo(.022, .14); fs.lineTo(0, .1); fs.closePath();
@@ -128,7 +128,7 @@ export function makeRobot() {
     const N = 22, K = 7, g = new T.BufferGeometry(), pos = new Float32Array((N + 1) * (K + 1) * 3), nor = new Float32Array(pos.length), ix = [];
     for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) { const u = i * (K + 1) + j, v = u + K + 1; ix.push(u, u + 1, v, v, u + 1, v + 1); }
     g.setIndex(ix); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3));
-    const m = new T.Mesh(g, cableMat); m.frustumCulled = false; m.castShadow = true; root.add(m);
+    const m = new T.Mesh(g, cableMat); m.frustumCulled = false; root.add(m); // no shadow: it changes shape every frame
     const A = new T.Vector3(), D = new T.Vector3(), P = new T.Vector3(), Q = new T.Vector3(), t = new T.Vector3(), n = new T.Vector3(), bn = new T.Vector3(), c = new T.Vector3(), inv = new T.Matrix4();
     return () => {
       inv.copy(root.matrixWorld).invert();
@@ -191,6 +191,9 @@ export function makeRobot() {
   };
   R3.snap = () => { for (let i = 0; i < 6; i++) { q[i] = goal[i]; v[i] = 0; } R3.gap = R3.gapGoal; R3.apply(); };
   R3.look = c => { M.light.color.set(c); };
+  R3.letter = text => { // repaint the lettering on the forearm
+    const c = name.map.image, g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.fillStyle = R3.ink || '#fff'; g.font = `800 118px "Anek Latin","Anek Devanagari",sans-serif`; g.fontStretch = 'expanded'; g.fillText(text, c.width / 2, c.height / 2 + 10, c.width - 20); name.map.needsUpdate = true; };
+  R3.speed = () => v.reduce((a, b) => a + Math.abs(b), 0);
   R3.dress = (paint, shell) => { M.paint.color.set(paint); M.shell.color.set(shell); };
   R3.apply(); return R3;
 }

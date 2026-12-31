@@ -52,7 +52,7 @@ export function thingsScene(S, onPick) {
     const o = O[i]; cur = i; bot.look('#FFB414'); if (S.held) { const m = S.letGo(); back(O.find(x => x.mesh === m)); bot.gapGoal = .33; yield* S.wait(.1); }
     while (o.hop) yield; const at = V(o.home.x, o.top, o.home.z), jaw = V(Math.sin(o.turn), 0, Math.cos(o.turn)), over = at.clone(); over.y += .7; bot.gapGoal = .33;
     yield* S.glide(over, S.lean(over), jaw, { v: 7, lift: .3 }); if (want !== i) return; yield* S.glide(at, S.lean(at), jaw, { v: 4.4, min: .2 }); yield* S.settle(.06, .35); bot.gapGoal = o.grip; yield* S.wait(.1);
-    S.hold(o.mesh, o.top, { yaw: o.turn, sizeTo: SHOW() }); bot.gapGoal = Math.min(.33, o.grip * 1.02); const side = o.home.x < 0 ? -1 : 1, up = V(side * 1.15, 2.7, .75);
+    S.hold(o.mesh, o.top, { yaw: o.turn, sizeTo: SHOW() }); S.fx?.('grip'); bot.gapGoal = Math.min(.33, o.grip * 1.02); const side = o.home.x < 0 ? -1 : 1, up = V(side * 1.15, 2.7, .75);
     const go = S.glide(up, DOWN, V(0, 0, 1), { v: 5, lift: .25 }); let r = go.next(.016); while (!r.done) { const dt = yield; S.held.yaw *= Math.exp(-dt * 3.5); bot.gapGoal = Math.min(.36, o.grip * S.held.size); r = go.next(dt); }
     show = o; bot.look('#ffffff'); for (let t = 0; want === i;) { const dt = yield; t += dt; const k = S.pointer.inside && S.time - S.pointer.last < 4 ? (S.pointer.x / S.w - .5) * 1.5 : Math.sin(t * .8) * .5; S.held.yaw += (k - S.held.yaw) * Math.min(1, dt * 5); hand.j.set(Math.sin(S.held.yaw), 0, Math.cos(S.held.yaw)); hand.p.y = 2.72 + Math.sin(t * 1.6) * .03; bot.gapGoal = Math.min(.36, o.grip * S.held.size); }
   }
@@ -69,7 +69,7 @@ export function thingsScene(S, onPick) {
     },
     idle(dt) { if (want >= 0 && want !== cur) return; const p = S.pointer; if (p.inside && S.time - p.last < 6) S.onPlane(p.x, p.y, 1.6, a); else a.set((S.reduced ? 0 : 1) * Math.sin(S.time * .4) * 2, .5, 2); bot.gapGoal = .24; bot.look('#ffffff'); S.watch(a, dt, { k: 5 }); },
     show(i) { want = i; }, hitAt(x, y) { const r = S.rayAt(x, y).intersectObjects(O.filter(o => o !== show || !S.held).map(o => o.pick), false)[0]; return r ? r.object.userData.i : -1; },
-    over(x, y) { S.el.classList.toggle('grab', this.hitAt(x, y) >= 0); }, press() { return false; }, tap(x, y) { const i = this.hitAt(x, y); if (i >= 0) onPick(i); },
+    over(x, y) { const on = this.hitAt(x, y) >= 0; S.el.classList.toggle('grab', on); return on ? 'Pick it up' : ''; }, press() { return false; }, tap(x, y) { const i = this.hitAt(x, y); if (i >= 0) onPick(i); },
     debug: { state: () => ({ want, cur, held: O.find(o => o.mesh === S.held?.mesh)?.i }) },
   };
 }
@@ -78,8 +78,8 @@ export function applyScene(S, target) { // a white robot holding out a flower
   const { bot, hand } = S; let f; const a = V(), d = V();
   return {
     build(g) { f = make.marigold(); f.mesh.scale.setScalar(1.35); g.add(f.mesh); },
-    enter() { bot.root.position.set(.9, 0, -.6); bot.dress('#F6F5F1', '#141414'); bot.stiff = 1.1; hand.p.set(-.6, 2.1, 1.6); hand.d.set(-.3, -.1, 1).normalize(); hand.j.set(1, 0, 0); bot.gapGoal = .3; bot.solve(hand.p, hand.d, hand.j); bot.snap(); this.after(); },
-    leave() { bot.dress('#C9431C', '#F3F3F0'); },
+    enter() { bot.root.position.set(.9, 0, -.6); bot.dress('#F6F5F1', '#141414'); bot.ink = '#C2421D'; bot.letter(S.name || 'KUMBHATHON'); bot.stiff = 1.1; hand.p.set(-.6, 2.1, 1.6); hand.d.set(-.3, -.1, 1).normalize(); hand.j.set(1, 0, 0); bot.gapGoal = .3; bot.solve(hand.p, hand.d, hand.j); bot.snap(); this.after(); },
+    leave() { bot.dress('#C9431C', '#F3F3F0'); bot.ink = '#ffffff'; bot.letter('KUMBHATHON'); },
     layout() { S.fit({ width: 4.7, height: 4.0, foot: 40, z: 0, eye: 2.4 }); },
     idle(dt) {
       const p = S.pointer, t = target(); // offer the flower to the cursor, or towards the apply button
