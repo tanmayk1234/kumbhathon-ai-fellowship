@@ -40,20 +40,20 @@ let rules = start0(), set = R1, seen = [], phase = 'ready'; const words = t => t
 export const sortIt = t => { let best = null; words(t).forEach(w => rules.forEach(r => { if (w.startsWith(r.w) && (!best || r.n > best.n)) best = r; })); return best ? { box: best.b, why: best.w } : { box: 3, why: '' }; }; // the newest lesson wins, otherwise the first word it knows
 const list = $('#tl'), act = $('#ta'), score = $('#score'), good = () => seen.filter(r => r?.ok).length;
 const row = (m, i) => {
-  const r = seen[i], teach = phase === 'teach' && r && !r.ok, taught = teach && rules.find(k => k.from === i && k.set === set);
+  const r = seen[i], teach = phase === 'teach' && r && !r.ok, taught = teach && rules.find(k => k.from === i && k.set === set && !k.used);
   return `<li class="${r ? r.ok ? 'ok' : 'bad' : ''}"><b lang="mr">${teach ? words(m[0]).map(w => `<button type="button" data-i="${i}" data-w="${w}" aria-pressed="${taught?.w === w}">${w}</button>`).join(' ') : m[0]}</b><span>${m[1]}</span>${r ? `<em>${r.ok ? BOX[r.box] : taught ? `Learned: ${taught.w} means ${BOX[m[2]]}` : `Went to ${BOX[r.box]}, should be ${BOX[m[2]]}`}</em>` : ''}</li>`;
 };
 const paint = () => {
-  list.innerHTML = set.map(row).join(''); const n = good(), left = phase === 'teach' ? seen.filter((r, i) => !r.ok && !rules.some(k => k.from === i && k.set === set)).length : 0;
+  list.innerHTML = set.map(row).join(''); const n = good(), left = phase === 'teach' ? seen.filter((r, i) => !r.ok && !rules.some(k => k.from === i && k.set === set && !k.used)).length : 0; // a lesson that did not help has to be taught again
   const T = {
     ready: ['', '<button class="btn" data-go="run">Run the test</button>'], running: [seen.length ? `<b>${n}</b> of ${seen.length} so far` : 'Sorting…', ''],
-    teach: [`<b>${n} of 6</b> ${left ? 'Tap the word it should have noticed.' : 'It has learned. Test it again.'}`, `<button class="btn" data-go="run" ${left === seen.length - n ? 'disabled' : ''}>Test it again</button>`],
+    teach: [`<b>${n} of 6</b> ${left ? rules.some(r => r.n) && seen.some((r, i) => !r.ok && rules.some(k => k.from === i && k.used)) ? 'One lesson clashed with another. Tap a better word.' : 'Tap the word it should have noticed.' : 'It has learned. Test it again.'}`, `<button class="btn" data-go="run" ${left === seen.length - n ? 'disabled' : ''}>Test it again</button>`],
     won: ['<b>6 of 6</b> It looks clever now.', '<button class="btn" data-go="new">Give it six it has never seen</button>'],
     end: [`<b>${n} of 6</b> on new messages.`, `<p class="lead">It learned your words, not what people mean${seen[3] && !seen[3].ok ? '. It filed a fainting customer under Price' : ''}. Closing that gap is your 48-hour task, and it is what the fellowship teaches.</p><a class="btn" href="#selection">How to get in</a> <a class="btn alt" href="https://wa.me/?text=${encodeURIComponent(`I taught a robot to sort messages. It scored 6 of 6, then ${n} of 6 on new ones. Can you do better? ${URL_}/#try`)}" target="_blank" rel="noopener">Share my score</a> <button class="btn alt" data-go="reset">Start again</button>`],
   }[phase]; score.innerHTML = T[0]; act.innerHTML = T[1];
 };
 const run = () => {
-  seen = []; phase = 'running'; paint(); const R = set.map(m => { const r = sortIt(m[0]); return { ...r, ok: r.box === m[2] }; }), end = () => { phase = set === R2 ? 'end' : good() === 6 ? 'won' : 'teach'; paint(); };
+  seen = []; phase = 'running'; paint(); const R = set.map(m => { const r = sortIt(m[0]); return { ...r, ok: r.box === m[2] }; }); rules.forEach(r => r.used = true); const end = () => { phase = set === R2 ? 'end' : good() === 6 ? 'won' : 'teach'; paint(); };
   if (!live) { seen = R; end(); return; } live.scenes.sort.test(set.map((m, i) => ({ text: m[0], to: R[i].box, ok: R[i].ok })), i => { seen[i] = R[i]; paint(); }, end);
 };
 $('#try').addEventListener('click', e => {
